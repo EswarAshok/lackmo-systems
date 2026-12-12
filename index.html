@@ -105,6 +105,7 @@ html{scroll-padding-top:80px}
       <label>Email<input id="e" name="email" type="email" autocomplete="email"></label>
       <label>Device<select id="d" name="device"><option>Laptop</option><option>Desktop PC</option><option>All-in-one</option><option>Other</option></select></label>
       <label>What's the problem?<textarea id="t" name="problem" placeholder="For example: laptop is very slow and shows pop-ups, or the screen is cracked."></textarea></label>
+      <input id="hp" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       <button class="btn" type="submit">Send enquiry</button>
       <div id="msg" role="status" aria-live="polite"></div>
       <p class="note">Prefer to talk? Call <a href="tel:+61452508616">0452 508 616</a>.</p>
@@ -163,9 +164,21 @@ document.getElementById('f').addEventListener('submit',async ev=>{
   if(!t){say('Please tell us briefly what the problem is.');document.getElementById('t').focus();return}
   const body=`Name: ${n}\nPhone: ${p||'-'}\nEmail: ${e||'-'}\nDevice: ${d}\n\nProblem:\n${t}`;
   const subj=`Repair enquiry - ${d} - ${n}`;
-  const copied=await copy(`To: ${to}\nSubject: ${subj}\n\n${body}`);
-  say(`Your email app should now open with the enquiry ready. Press send there to reach us.<br><br>If nothing opened, ${copied?'your enquiry has been copied — paste it into an email to':'please email your enquiry to'} <b>${to}</b> or call <b>0452 508 616</b> (+61 452 508 616 from overseas).`);
-  location.href=`mailto:${to}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  if(document.getElementById('hp').value)return;
+  const btn=ev.target.querySelector('button[type=submit]');
+  btn.disabled=true;btn.textContent='Sending…';
+  try{
+    const r=await fetch(`https://formsubmit.co/ajax/${to}`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({_subject:subj,_template:'table',_replyto:e||undefined,Name:n,Phone:p||'-',Email:e||'-',Device:d,Problem:t})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||String(j.success)!=='true')throw 0;
+    ev.target.reset();
+    say(`Thanks ${esc(n)}, your enquiry has been sent. We'll get back to you soon. For anything urgent, call <b>0452 508 616</b>.`);
+  }catch(_){
+    const copied=await copy(`To: ${to}\nSubject: ${subj}\n\n${body}`);
+    say(`Sorry, the form couldn't send just now. Your email app should open with the enquiry ready: press send there.<br><br>If nothing opened, ${copied?'your enquiry has been copied — paste it into an email to':'please email your enquiry to'} <b>${to}</b> or call <b>0452 508 616</b> (+61 452 508 616 from overseas).`);
+    location.href=`mailto:${to}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  }finally{btn.disabled=false;btn.textContent='Send enquiry'}
 });
 }
 </script>
